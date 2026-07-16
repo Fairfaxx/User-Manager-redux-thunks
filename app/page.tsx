@@ -1,63 +1,204 @@
-import Image from "next/image";
+'use client';
+
+import axios from 'axios';
+import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  addUser,
+  deleteUser,
+  getUsers,
+  editUser,
+  toggleUserActive,
+} from './store/usersSlice';
+import { RootState } from './store/store';
 
 export default function Home() {
+  const dispatch = useDispatch();
+  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [error, setError] = useState('');
+  const [editingUserId, setEditingUserId] = useState<number | null>(null);
+  const [editingUser, setEditingUser] = useState({
+    id: 0,
+    firstName: '',
+    lastName: '',
+    email: '',
+    active: true,
+  });
+  const [newUser, setNewUser] = useState({
+    id: 0,
+    firstName: '',
+    lastName: '',
+    email: '',
+    active: true,
+  });
+
+  const users = useSelector((state: RootState) => state.users.users);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedQuery(query);
+    }, 500);
+
+    return () => clearTimeout(timeout);
+  }, [query]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+
+    async function handlerUsers(debouncedQuery: string, signal: AbortSignal) {
+      try {
+        setLoading(true);
+        const response = await axios.get(
+          `https://dummyjson.com/users/search?q=${debouncedQuery}`,
+          { signal },
+        );
+
+        dispatch(getUsers(response.data.users));
+      } catch (error) {
+        if (!axios.Cancel) {
+          setError('There was an error, try again');
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    handlerUsers(debouncedQuery, signal);
+
+    return () => controller.abort();
+  }, [debouncedQuery]);
+
+  function handleChange(e) {
+    const { name, value } = e.target;
+
+    setNewUser({
+      ...newUser,
+      [name]: value,
+    });
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (newUser) dispatch(addUser(newUser));
+  }
+
+  function handleeditingUserChange(id: number) {
+    const user = users.find((user) => user.id === id);
+    if (user) {
+      setEditingUserId(user.id);
+      setEditingUser(user);
+    }
+  }
+
   return (
     <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      <main className="flex flex-1 w-full flex-col items-center justify-between py-7 px-16 mx-auto bg-white dark:bg-black sm:items-start">
+        <div>
+          <div>
+            <form onSubmit={handleSubmit}>
+              <label htmlFor="firstName">First Name: </label>
+              <input
+                type="text"
+                name="firstName"
+                value={newUser.firstName}
+                onChange={handleChange}
+              />
+              <label htmlFor="lastName">Last Name: </label>
+              <input
+                type="text"
+                name="lastName"
+                value={newUser.lastName}
+                onChange={handleChange}
+              />
+              <label htmlFor="email">email: </label>
+              <input
+                type="text"
+                name="email"
+                value={newUser.email}
+                onChange={handleChange}
+              />
+              <button type="submit">Add user</button>
+            </form>
+          </div>
+          <div>
+            {error && <p>{error}</p>}
+            {loading && <p>Loading...</p>}
+          </div>
+          <ul>
+            {users.map((user) => (
+              <li className="my-2" key={user.id}>
+                Name: {user.firstName} - Last Name: {user.lastName} - Email:{' '}
+                {user.email} - Active: {user.active ? 'Active' : 'Inactive'}
+                <button
+                  className="border border-red-500 rounded-2xl p-1.5 mx-1.5"
+                  onClick={() => dispatch(deleteUser(user.id))}
+                >
+                  Delete User
+                </button>
+                <button
+                  className="border border-blue-500 rounded-2xl p-1.5 mx-1.5"
+                  onClick={() => dispatch(toggleUserActive(user.id))}
+                >
+                  Switch Active
+                </button>
+                {editingUserId === user.id ? (
+                  <>
+                    <input
+                      name="firstName"
+                      value={editingUser.firstName}
+                      onChange={(e) =>
+                        setEditingUser({
+                          ...editingUser,
+                          [e.target.name]: e.target.value,
+                        })
+                      }
+                    />
+                    <input
+                      name="lastName"
+                      value={editingUser.lastName}
+                      onChange={(e) =>
+                        setEditingUser({
+                          ...editingUser,
+                          [e.target.name]: e.target.value,
+                        })
+                      }
+                    />
+                    <input
+                      name="email"
+                      value={editingUser.email}
+                      onChange={(e) =>
+                        setEditingUser({
+                          ...editingUser,
+                          [e.target.name]: e.target.value,
+                        })
+                      }
+                    />
+                    <button
+                      className="border border-amber-500 rounded-2xl p-1.5 mx-1.5"
+                      onClick={() => {
+                        if (!editingUser) return;
+                        dispatch(editUser(editingUser));
+                        setEditingUserId(null);
+                        setEditingUser({});
+                      }}
+                    >
+                      Save
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="border border-yellow-500 rounded-2xl p-1.5 mx-1.5"
+                    onClick={() => handleeditingUserChange(user.id)}
+                  >
+                    Edit Title
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       </main>
     </div>
